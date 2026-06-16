@@ -17,6 +17,7 @@ interface PersistedState {
   dayTime: number;
   storedPower: number;
   satisfaction: number;
+  emergencyRepairCount: number;
 }
 
 interface GameState {
@@ -30,10 +31,13 @@ interface GameState {
   totalGeneration: number;
   totalConsumption: number;
   showSettlement: boolean;
+  emergencyRepairCount: number;
+  isFatigued: boolean;
   setSelectedTool: (tool: ToolType) => void;
   placeOrRemove: (x: number, y: number) => void;
   rotateCell: (x: number, y: number) => void;
   repairCell: (x: number, y: number) => void;
+  emergencyRepairCell: (x: number, y: number) => void;
   tick: () => void;
   resetGame: () => void;
   openSettlement: () => void;
@@ -66,6 +70,7 @@ function saveToLocalStorage(state: PersistedState): void {
       dayTime: state.dayTime,
       storedPower: state.storedPower,
       satisfaction: state.satisfaction,
+      emergencyRepairCount: state.emergencyRepairCount,
     });
     localStorage.setItem(STORAGE_KEY, data);
   } catch {
@@ -84,6 +89,7 @@ function loadFromLocalStorage(): PersistedState | null {
         dayTime: data.dayTime ?? 20,
         storedPower: data.storedPower ?? 10,
         satisfaction: data.satisfaction ?? 50,
+        emergencyRepairCount: data.emergencyRepairCount ?? 0,
       };
     }
   } catch {
@@ -112,6 +118,7 @@ function initGame(): Omit<GameState, keyof GameStateActions> {
   const dayTime = saved ? saved.dayTime : 20;
   const storedPower = saved ? saved.storedPower : 10;
   const satisfaction = saved ? saved.satisfaction : 50;
+  const emergencyRepairCount = saved ? saved.emergencyRepairCount : 0;
 
   const { newGrid, poweredCells, totalGeneration, totalConsumption, batteryCapacity } =
     recalcGrid(grid, dayTime, storedPower);
@@ -127,6 +134,8 @@ function initGame(): Omit<GameState, keyof GameStateActions> {
     totalGeneration,
     totalConsumption,
     showSettlement: false,
+    emergencyRepairCount,
+    isFatigued: emergencyRepairCount >= 3,
   };
 }
 
@@ -136,6 +145,7 @@ type GameStateActions = Pick<
   | 'placeOrRemove'
   | 'rotateCell'
   | 'repairCell'
+  | 'emergencyRepairCell'
   | 'tick'
   | 'resetGame'
   | 'openSettlement'
@@ -188,6 +198,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       dayTime: state.dayTime,
       storedPower: state.storedPower,
       satisfaction: state.satisfaction,
+      emergencyRepairCount: state.emergencyRepairCount,
     });
 
     set(nextState);
@@ -216,6 +227,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       dayTime: state.dayTime,
       storedPower: state.storedPower,
       satisfaction: state.satisfaction,
+      emergencyRepairCount: state.emergencyRepairCount,
     });
 
     set(nextState);
@@ -244,6 +256,46 @@ export const useGameStore = create<GameState>((set, get) => ({
       dayTime: state.dayTime,
       storedPower: state.storedPower,
       satisfaction: state.satisfaction,
+      emergencyRepairCount: state.emergencyRepairCount,
+    });
+
+    set(nextState);
+  },
+
+  emergencyRepairCell: (x, y) => {
+    const state = get();
+    const cell = state.grid[y][x];
+    if (!cell.faulty) return;
+
+    const newGrid = state.grid.map((row) => row.map((c) => ({ ...c })));
+    newGrid[y][x].faulty = false;
+
+    const newEmergencyCount = state.emergencyRepairCount + 1;
+    const powerCost = Math.max(10, state.maxStorage * 0.15);
+    const newStoredPower = Math.max(0, state.storedPower - powerCost);
+    const satisfactionPenalty = 8;
+    const newSatisfaction = Math.max(0, state.satisfaction - satisfactionPenalty);
+
+    const result = recalcGrid(newGrid, state.dayTime, newStoredPower);
+
+    const nextState = {
+      grid: result.newGrid,
+      poweredCells: result.poweredCells,
+      totalGeneration: result.totalGeneration,
+      totalConsumption: result.totalConsumption,
+      maxStorage: result.batteryCapacity,
+      storedPower: newStoredPower,
+      satisfaction: newSatisfaction,
+      emergencyRepairCount: newEmergencyCount,
+      isFatigued: newEmergencyCount >= 3,
+    };
+
+    saveToLocalStorage({
+      grid: result.newGrid,
+      dayTime: state.dayTime,
+      storedPower: newStoredPower,
+      satisfaction: newSatisfaction,
+      emergencyRepairCount: newEmergencyCount,
     });
 
     set(nextState);
@@ -304,11 +356,17 @@ export const useGameStore = create<GameState>((set, get) => ({
       newSatisfaction = Math.max(0, state.satisfaction - 0.3);
     }
 
+    let newEmergencyCount = state.emergencyRepairCount;
+    if (state.emergencyRepairCount > 0 && Math.random() < 0.02) {
+      newEmergencyCount = Math.max(0, state.emergencyRepairCount - 1);
+    }
+
     saveToLocalStorage({
       grid: newGrid,
       dayTime: newDayTime,
       storedPower: newStoredPower,
       satisfaction: newSatisfaction,
+      emergencyRepairCount: newEmergencyCount,
     });
 
     set({
@@ -320,6 +378,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       poweredCells,
       totalGeneration,
       totalConsumption,
+      emergencyRepairCount: newEmergencyCount,
+      isFatigued: newEmergencyCount >= 3,
     });
   },
 
@@ -338,6 +398,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       totalGeneration: result.totalGeneration,
       totalConsumption: result.totalConsumption,
       showSettlement: false,
+      emergencyRepairCount: 0,
+      isFatigued: false,
     });
   },
 

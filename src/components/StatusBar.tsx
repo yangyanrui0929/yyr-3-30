@@ -11,6 +11,8 @@ export const StatusBar: React.FC = () => {
     maxStorage,
     satisfaction,
     openSettlement,
+    isFatigued,
+    emergencyRepairCount,
   } = useGameStore();
 
   const isDay = dayTime < 50;
@@ -140,6 +142,29 @@ export const StatusBar: React.FC = () => {
         </div>
 
         <div className="h-10 w-px bg-gray-200" />
+
+        {emergencyRepairCount > 0 && (
+          <>
+            <div
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl ${
+                isFatigued
+                  ? 'bg-red-100 border border-red-300 animate-pulse'
+                  : 'bg-orange-50 border border-orange-200'
+              }`}
+            >
+              <span className="text-base">{isFatigued ? '😩' : '😰'}</span>
+              <div>
+                <p className={`text-xs font-bold ${isFatigued ? 'text-red-600' : 'text-orange-600'}`}>
+                  {isFatigued ? '维修疲劳' : '紧急维修'}
+                </p>
+                <p className="text-[10px] text-gray-500">
+                  累计 {emergencyRepairCount} 次
+                </p>
+              </div>
+            </div>
+            <div className="h-10 w-px bg-gray-200" />
+          </>
+        )}
 
         <button
           onClick={openSettlement}

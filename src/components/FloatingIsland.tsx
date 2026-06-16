@@ -4,13 +4,21 @@ import { GridCellComponent } from './GridCell';
 import { GRID_SIZE } from '../utils/constants';
 
 export const FloatingIsland: React.FC = () => {
-  const { grid, selectedTool, placeOrRemove, rotateCell, repairCell, dayTime } = useGameStore();
+  const {
+    grid,
+    selectedTool,
+    placeOrRemove,
+    rotateCell,
+    repairCell,
+    emergencyRepairCell,
+    dayTime,
+    isFatigued,
+    emergencyRepairCount,
+  } = useGameStore();
 
   const handleCellClick = (x: number, y: number) => {
     const cell = grid[y][x];
-    if (cell.faulty) {
-      repairCell(x, y);
-    } else {
+    if (!cell.faulty) {
       placeOrRemove(x, y);
     }
   };
@@ -97,6 +105,10 @@ export const FloatingIsland: React.FC = () => {
                   selectedTool={selectedTool}
                   onClick={() => handleCellClick(x, y)}
                   onRightClick={(e) => handleCellRightClick(e, x, y)}
+                  onNormalRepair={() => repairCell(x, y)}
+                  onEmergencyRepair={() => emergencyRepairCell(x, y)}
+                  isFatigued={isFatigued}
+                  emergencyRepairCount={emergencyRepairCount}
                 />
               </div>
             ))
